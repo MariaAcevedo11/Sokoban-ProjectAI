@@ -133,14 +133,6 @@ report's figures (nodes per level, levels solved vs nodes, dead squares) and
 tables (levels solved, nodes per level, level characteristics, smaller
 budgets) to `results/`. Expected last line: `Levels solved by all three: 23`.
 
-## Build the report (optional)
-
-The report is `report/main.pdf`, written in LaTeX with the `IEEEtran` class.
-It is not needed to run the experiment. To rebuild it, run step 8 first, then
-compile `report/main.tex` with a LaTeX distribution (`latexmk -pdf main.tex`
-from inside `report/`), or upload `main.tex` and the `results/` folder to
-Overleaf.
-
 ## Results summary
 
 | Algorithm | Levels solved (of 30) | Valid solutions |
