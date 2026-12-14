@@ -18,14 +18,36 @@ difference between `astar` and `astar_dd` is the pruning.
 
 ## Requirements
 
-- Python **3.14.8** (the version used for the reported results; the code was
+- **Python 3.14.8** (the version used for the reported results; the code was
   also tested on Python 3.12). No minimum version is claimed.
-- The solver itself uses only the Python standard library.
-- `matplotlib` is needed **only** for `makeReportAssets.py` (figures).
+- **Git** to clone the repository (or download it as a ZIP, see step 1).
+- The solver, the benchmark and the tests use only the Python standard
+  library. `matplotlib` is needed **only** for `makeReportAssets.py`.
 
-## Setup
+## Step-by-step setup (clean machine)
 
-From the repository root:
+### 1. Get the code
+
+```
+git clone https://github.com/MariaAcevedo11/Sokoban-ProjectAI.git
+cd Sokoban-ProjectAI
+```
+
+Without Git: open the repository page on GitHub, choose **Code → Download
+ZIP**, extract it, and open a terminal in the extracted folder.
+
+All commands below are run from this folder (the repository root).
+
+### 2. Check Python
+
+```
+python --version
+```
+
+It should print `Python 3.14.8` (or another 3.x version). On Windows, if
+`python` is not found, use `py` instead of `python` in every command below.
+
+### 3. Create and activate a virtual environment (recommended)
 
 ```
 python -m venv .venv
@@ -34,19 +56,19 @@ python -m venv .venv
 Activate it:
 
 - Windows PowerShell: `.venv\Scripts\Activate.ps1`
-- Windows Git Bash / macOS / Linux: `source .venv/Scripts/activate` (Git Bash on Windows) or `source .venv/bin/activate` (macOS/Linux)
+- Windows Git Bash: `source .venv/Scripts/activate`
+- macOS / Linux: `source .venv/bin/activate`
 
-Then install the dependency:
+### 4. Install the dependency
 
 ```
 pip install -r requirements.txt
 ```
 
-(On Windows you can use `py` instead of `python`.)
+This installs `matplotlib`, which is only needed in step 8 (figures). Steps 5
+to 7 work without it.
 
-All commands below are run from the repository root.
-
-## Quick check (under one second)
+### 5. Quick check (under one second)
 
 ```
 python -m src.solve levels/microban.xsb --index 1 --algo astar_dd
@@ -68,7 +90,7 @@ Options: `--index N` (level number, the `; N` in the `.xsb` file),
 Solution notation: lowercase `u d l r` = walk, uppercase `U D L R` = walk and
 push a box.
 
-## Run the unit tests (about 20 to 40 seconds)
+### 6. Run the unit tests (about 20 to 40 seconds)
 
 ```
 python -m unittest discover -s tests -t .
@@ -76,15 +98,14 @@ python -m unittest discover -s tests -t .
 
 Expected: `Ran 36 tests ... OK`.
 
-## Reproduce the full experiment
+### 7. Reproduce the experiment
 
-Run these in order (the benchmark takes about 3 to 5 minutes):
+The benchmark takes about 3 to 5 minutes:
 
 ```
 python benchmark.py
 python revalidator.py
 python checkLengths.py
-python makeReportAssets.py
 ```
 
 | Command | What it does | Expected result |
@@ -92,16 +113,33 @@ python makeReportAssets.py
 | `python benchmark.py` | Runs the 3 algorithms on 30 levels (every 5th Microban level: 5, 10, …, 150) with a 1,000,000-node budget. Writes `results/benchmark.csv` and `results/summary.txt`. | `astar_dd` solves 27/30, `astar` 24/30, `bfs` 23/30; hypothesis `SUPPORTED` |
 | `python revalidator.py` | Re-checks every stored solution with an independent validator (`src/xsbValidator.py`) that shares no code with the solver. Writes `results/revalidation.txt`. | `74/74 solutions valid` |
 | `python checkLengths.py` | Checks that all algorithms that solved a level found solutions of the same length. | `levels with different solution lengths: none` |
-| `python makeReportAssets.py` | Builds figures and tables for the report in `results/`. | `Levels solved by all three: 23` |
 
 If the benchmark is interrupted, continue it with `python benchmark.py --resume`.
 Use `python benchmark.py --help` for other options (`--levels`, `--algos`,
 `--limit`, `--timeout`, `--out`).
 
 **Reproducibility:** nodes expanded, solved/unsolved status and solutions are
-deterministic and identical across runs and machines. The `seconds` column
-depends on the machine and varies between runs, so nodes expanded is the main
-metric.
+deterministic and identical across runs. The `seconds` column depends on the
+machine and varies between runs, so nodes expanded is the main metric.
+
+### 8. Build the figures and tables (needs matplotlib)
+
+```
+python makeReportAssets.py
+```
+
+It reads `results/benchmark.csv` and `levels/microban.xsb` and writes the
+report's figures (nodes per level, levels solved vs nodes, dead squares) and
+tables (levels solved, nodes per level, level characteristics, smaller
+budgets) to `results/`. Expected last line: `Levels solved by all three: 23`.
+
+## Build the report (optional)
+
+The report is `report/main.pdf`, written in LaTeX with the `IEEEtran` class.
+It is not needed to run the experiment. To rebuild it, run step 8 first, then
+compile `report/main.tex` with a LaTeX distribution (`latexmk -pdf main.tex`
+from inside `report/`), or upload `main.tex` and the `results/` folder to
+Overleaf.
 
 ## Results summary
 
@@ -138,6 +176,7 @@ src/
 levels/                 microban.xsb (155 levels) and SOURCE.md
 tests/                  unit tests
 results/                benchmark.csv, summary, validation, tables, figures
+report/                 IEEE report: main.tex and main.pdf
 ```
 
 ## Method notes
