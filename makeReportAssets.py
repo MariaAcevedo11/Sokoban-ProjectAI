@@ -5,6 +5,9 @@ Outputs (in results/):
   fig_solved_vs_nodes.png   levels solved as a function of nodes expanded
   table_solved.tex               levels solved + node statistics per algorithm
   table_nodes.tex / table_nodes.md   per-level nodes expanded
+  fig_dead_squares.png           dead squares drawn on two example levels
+  table_levels.tex               level characteristics (boxes, floor, dead squares, solution size)
+  table_budget.tex               levels solved under smaller node budgets (derived from the CSV)
 
 Requires matplotlib (see requirements.txt).
 Usage: python makeReportAssets.py [csv]
@@ -117,6 +120,124 @@ md = ["| Level | BFS | A* | A*+DD |", "|---:|---:|---:|---:|"]
 for lv in levels:
     md.append(f"| {num(lv)} | " + " | ".join(cell(lv, a).replace("$>$", ">") for a in ALGOS) + " |")
 open(OUT + "table_nodes.md", "w", encoding="utf-8").write("\n".join(md) + "\n")
+
+
+# ---------------------------------------------------------------- level info
+from matplotlib.patches import Circle, Rectangle
+
+from src.deadlock import compute_dead_squares
+from src.moves import DIRS
+from src.parser import load_file
+
+level_objs = {lv_.name: lv_ for lv_ in load_file("levels/microban.xsb")}
+
+
+def reachable_floor(L):
+    """Floor cells the player could walk to, ignoring boxes."""
+    seen, stack = {L.initial.player}, [L.initial.player]
+    while stack:
+        r, c = stack.pop()
+        for dr, dc in DIRS.values():
+            n = (r + dr, c + dc)
+            if n not in seen and L.is_floor(n):
+                seen.add(n)
+                stack.append(n)
+    return seen
+
+
+info = {}
+for lv in levels:
+    L = level_objs[lv]
+    reach = reachable_floor(L)
+    info[lv] = (len(L.goals), len(reach), len(compute_dead_squares(L) & reach))
+
+# ---------------------------------------------------------------- figure 3
+def draw_level(ax, L, title):
+    reach = reachable_floor(L)
+    dead = compute_dead_squares(L) & reach
+    for r in range(L.height):
+        for c in range(L.width):
+            pos = (r, c)
+            if pos in L.walls:
+                face = "#4d4d4d"
+            elif pos in dead:
+                face = "#f3b9a5"
+            elif pos in reach:
+                face = "#f2f2f2"
+            else:
+                continue
+            ax.add_patch(Rectangle((c, r), 1, 1, facecolor=face, edgecolor="white", linewidth=0.8))
+    for (r, c) in L.goals:
+        ax.add_patch(Circle((c + 0.5, r + 0.5), 0.22, facecolor="none", edgecolor="#0072B2", linewidth=1.6))
+    for (r, c) in L.initial.boxes:
+        ax.add_patch(Rectangle((c + 0.14, r + 0.14), 0.72, 0.72, facecolor="#8b5a2b",
+                               edgecolor="black", linewidth=0.6))
+    pr, pc = L.initial.player
+    ax.add_patch(Circle((pc + 0.5, pr + 0.5), 0.3, facecolor="black"))
+    ax.text(pc + 0.5, pr + 0.52, "P", color="white", ha="center", va="center", fontsize=6, fontweight="bold")
+    ax.set_xlim(0, L.width)
+    ax.set_ylim(L.height, 0)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(title, fontsize=7)
+
+
+fig, axes = plt.subplots(1, 2, figsize=(7.16, 2.6))
+for ax, n in zip(axes, (5, 115)):
+    L = level_objs[f"microban_{n}"]
+    g, f_, d_ = info[f"microban_{n}"]
+    draw_level(ax, L, f"Microban level {n}: {g} boxes, {d_} of {f_} reachable cells dead")
+handles = [Patch(facecolor="#4d4d4d", label="Wall"), Patch(facecolor="#f2f2f2", edgecolor="gray", label="Alive floor"),
+           Patch(facecolor="#f3b9a5", label="Dead square"),
+           Patch(facecolor="none", edgecolor="#0072B2", label="Goal"),
+           Patch(facecolor="#8b5a2b", edgecolor="black", label="Box"),
+           Patch(facecolor="black", label="Player")]
+fig.legend(handles=handles, ncol=6, loc="lower center", frameon=False, fontsize=6.5)
+fig.tight_layout(rect=(0, 0.08, 1, 1))
+fig.savefig(OUT + "fig_dead_squares.png", dpi=300)
+plt.close(fig)
+
+# ---------------------------------------------------------------- table: levels
+def size_cells(lv):
+    r = data[(lv, "astar_dd")]
+    if r["solved"] == "True":
+        return r["solution_moves"], r["solution_pushes"]
+    return "--", "--"
+
+
+tex = [r"\begin{table*}[t]", r"\centering",
+       r"\caption{Level characteristics. Floor = cells the player can reach ignoring boxes; "
+       r"Dead = dead squares among them; Moves/Pushes = optimal solution length "
+       r"(``--'' = not solved by any algorithm).}",
+       r"\label{tab:levels}", r"\footnotesize",
+       r"\begin{tabular}{rrrrrr@{\hspace{2em}}rrrrrr}", r"\toprule",
+       r"Level & Boxes & Floor & Dead & Moves & Pushes & Level & Boxes & Floor & Dead & Moves & Pushes \\", r"\midrule"]
+for i in range(half):
+    def cells(lv):
+        g, f_, d_ = info[lv]
+        m, p_ = size_cells(lv)
+        return f"{num(lv)} & {g} & {f_} & {d_} & {m} & {p_}"
+    left = levels[i]
+    right = levels[i + half] if i + half < len(levels) else None
+    tex.append(cells(left) + " & " + (cells(right) if right else " & & & & &") + r" \\")
+tex += [r"\bottomrule", r"\end{tabular}", r"\end{table*}"]
+open(OUT + "table_levels.tex", "w", encoding="utf-8").write("\n".join(tex) + "\n")
+
+
+# ---------------------------------------------------------------- table: budget sensitivity
+# Search is deterministic, so a run with a smaller budget M solves a level iff
+# the full run solved it with at most M expanded nodes. No re-run is needed.
+BUDGETS = [10_000, 100_000, 500_000, 1_000_000]
+tex = [r"\begin{table}[t]", r"\centering",
+       r"\caption{Levels solved (of " + str(len(levels)) + r") under smaller node budgets, "
+       r"derived from the full runs.}",
+       r"\label{tab:budget}", r"\footnotesize", r"\begin{tabular}{rrrr}", r"\toprule",
+       r"Budget & BFS & A* & A*+DD \\", r"\midrule"]
+for m in BUDGETS:
+    counts = [sum(1 for lv in levels if solved(lv, a) and nodes(lv, a) <= m) for a in ALGOS]
+    tex.append(f"{m:,} & " .replace(",", "{,}") + " & ".join(str(c) for c in counts) + r" \\")
+tex += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+open(OUT + "table_budget.tex", "w", encoding="utf-8").write("\n".join(tex) + "\n")
 
 print("Wrote figures and tables to", OUT)
 print(f"Levels solved by all three: {len(common)}")
