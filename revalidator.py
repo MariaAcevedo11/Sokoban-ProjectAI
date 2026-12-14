@@ -1,7 +1,7 @@
 """Re-check every solution stored in results/benchmark.csv with the independent
-validator (src/xsb_validator.py), straight from the raw .xsb file.
+validator (src/xsbValidator.py), straight from the raw .xsb file.
 
-Usage:  python revalidate.py [csv] [xsb]
+Usage:  python revalidator.py [csv] [xsb]
 Also cross-checks the push and move counts stored in the CSV.
 """
 import csv

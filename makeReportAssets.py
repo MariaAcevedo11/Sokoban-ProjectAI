@@ -1,13 +1,13 @@
 """Build the report tables and figures from results/benchmark.csv.
 
 Outputs (in results/):
-  fig_nodes_per_level.pdf/.png   nodes expanded per level, log scale, 3 algorithms
-  fig_solved_vs_nodes.pdf/.png   levels solved as a function of nodes expanded
+  fig_nodes_per_level.png   nodes expanded per level, log scale, 3 algorithms
+  fig_solved_vs_nodes.png   levels solved as a function of nodes expanded
   table_solved.tex               levels solved + node statistics per algorithm
   table_nodes.tex / table_nodes.md   per-level nodes expanded
 
 Requires matplotlib (see requirements.txt).
-Usage: python make_report_assets.py [csv]
+Usage: python makeReportAssets.py [csv]
 """
 import csv
 import statistics
@@ -59,7 +59,6 @@ handles.append(Patch(facecolor="none", edgecolor="black", linestyle="--", label=
 ax.legend(handles=handles, ncol=4, loc="upper left", frameon=False, fontsize=6.5)
 ax.set_ylim(100, 6_000_000)
 fig.tight_layout()
-fig.savefig(OUT + "fig_nodes_per_level.pdf")
 fig.savefig(OUT + "fig_nodes_per_level.png", dpi=300)
 plt.close(fig)
 
@@ -77,7 +76,6 @@ ax.set_ylim(0, len(levels) + 1)
 ax.grid(alpha=0.3, linewidth=0.4)
 ax.legend(loc="upper left", frameon=False, fontsize=6.5)
 fig.tight_layout()
-fig.savefig(OUT + "fig_solved_vs_nodes.pdf")
 fig.savefig(OUT + "fig_solved_vs_nodes.png", dpi=300)
 plt.close(fig)
 
